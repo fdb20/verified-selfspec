@@ -25,7 +25,7 @@ It builds on two projects:
 | --- | --- |
 | `engine.py` | Loads MagicDec's engine; adds the Qwen2.5-7B-Instruct-1M configuration MagicDec lacks |
 | `paged_cache.py` | Per-request page tables so requests grow past their prompt page and roll back rejected drafts |
-| `snapkv_mask.py` | Optional fix to SnapKV's causal mask (all reported results use MagicDec's original) |
+| `snapkv_mask.py` | Optional fix to SnapKV's causal mask; MagicDec's original stays in place unless it is applied |
 | `verification.py` | The greedy acceptance rule |
 | `magicdec_adapter.py` | Prefill, draft, verify and commit as token lists over one engine |
 | `canonical_projections.py`, `canonical_attention.py` | The bit-exact verifier: every projection and attention call in decode shape |

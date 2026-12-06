@@ -6,8 +6,8 @@ flattens (head, time) before adding the causal mask, which puts the mask on the 
 rows only when there are 4 query heads per KV head. Qwen2.5-7B has 7.
 
 ``fix_snapkv_mask`` recompiles ``Attention.gen_draft_kv`` with the one masking statement
-replaced and binds it to every layer of an engine. All results in the report use
-MagicDec's original mask.
+replaced and binds it to every layer of an engine. Engines keep MagicDec's original
+mask unless this is called.
 """
 
 import ast
