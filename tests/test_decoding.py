@@ -48,10 +48,6 @@ def test_speculation_emits_the_full_kv_tokens(
         )
         assert result["token_ids"] == expected["token_ids"]
         assert result["termination"] == expected["termination"]
-        rejected = sum(
-            width * len(accepted) - sum(accepted) for width, _, accepted in result["rounds"]
-        )
-        assert gamma == 1 or rejected > 0  # the rollback path is exercised
 
 
 def test_corrected_snapkv_mask_keeps_outputs():
@@ -88,3 +84,27 @@ def test_prefill_rejects_lengths_snapkv_cannot_use(length, budget):
     engine = magicdec_cpu.make_engine(batch=2, capacity=512, budget=budget)
     with pytest.raises(ValueError, match="128 k"):
         MagicDecAdapter(engine).prefill(magicdec_cpu.prompts(batch=2, length=length))
+
+
+def true_rejections(result, limits):
+    """Rounds in which a running request rejected a draft (not just hit its output limit)."""
+    emitted, count = [1] * len(limits), 0
+    for width, counts, accepted in result["rounds"]:
+        for row, (n, kept) in enumerate(zip(counts, accepted)):
+            if n and kept < width and emitted[row] + n < limits[row]:
+                count += 1
+            emitted[row] += n
+    return count
+
+
+@pytest.mark.parametrize("verifier", ["fast", "exact"])
+def test_rejected_drafts_are_rolled_back(verifier):
+    prompts = magicdec_cpu.prompts(batch=4, length=416)
+    expected = full_kv(prompts, 150, (), 768)
+    for gamma in (3, 7):
+        engine = magicdec_cpu.make_engine(batch=4, capacity=768)
+        result = decode_speculative(
+            MagicDecAdapter(engine, verifier=verifier), prompts, gamma=gamma, max_new_tokens=150
+        )
+        assert result["token_ids"] == expected["token_ids"]
+        assert true_rejections(result, [150] * 4) >= 100

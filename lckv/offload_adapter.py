@@ -44,6 +44,7 @@ class OffloadAdapter:
 
     def _new_controller(self):
         engine = self.engine
+        self.controller = None  # free the old staging slots and host store first
         store = HostKVStore(
             layers=len(engine.model.layers),
             batch=engine.batch_size,
@@ -55,7 +56,6 @@ class OffloadAdapter:
             max_width=self.max_width,
             pin_memory=torch.device(engine.device).type == "cuda",
         )
-        self.controller = None  # free the old slots before allocating new ones
         self.controller = self.controller_type(store, engine.device)
 
     def prefill(self, prompts):

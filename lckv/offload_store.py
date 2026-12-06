@@ -31,7 +31,7 @@ class HostKVStore:
     ):
         self.batch, self.row_stride, self.page_size = batch, row_stride, page_size
         self.shape = (batch * row_stride, 2, page_size, kv_heads, head_dim)
-        self.dtype = dtype
+        self.dtype, self.max_width = dtype, max_width
         # Pages a round of up to ``max_width`` tokens can touch, starting anywhere in a page.
         self.journal_pages = (page_size - 1 + max_width + page_size - 1) // page_size
         journal_shape = (batch * self.journal_pages, *self.shape[1:])

@@ -9,7 +9,8 @@ row's KV gave byte-identical prefills at 32K and 256K, so every long-context run
 query range and pages) and ``run``. MagicDec keeps a row's pages contiguous, so each row's
 keys and values are copied into one reusable pair of scratch buffers and passed as plain
 views; allocating a new tensor per chunk size fragmented the allocator by 34 GB at 256K.
-The scratch is freed when ``encode`` returns.
+The scratch is freed when ``encode`` returns; prefill calls made outside ``encode`` (fused
+admission's prompt chunks) keep it for the rest of the run.
 """
 
 from __future__ import annotations

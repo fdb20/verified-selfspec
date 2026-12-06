@@ -10,6 +10,10 @@ output length spread evenly between ``--min-new-tokens`` and ``--max-new-tokens`
 serves the same stream with continuous batching (``lckv.stage3_stream``) on its own engine
 and is timed from the first admission to the last token. Throughput is output tokens over
 that time; each speculative arm is compared with ``full_stalled``, request by request.
+
+Once the queue is empty, the stalled arms' rounds still compute slots whose request has
+finished, which the fused arms' ragged calls skip; each record's ``work.idle_row_rounds``
+says how often, and that share of a fused arm's gain over ``full_stalled`` comes from it.
 """
 
 from __future__ import annotations
@@ -26,7 +30,7 @@ from lckv.draft_cooking import DraftCookingAdmission
 from lckv.engine import MAGICDEC_COMMIT, cuda_memory, in_own_process, load_engine
 from lckv.full_kv_fused import FullKVFusedAdmission, FullKVStalling
 from lckv.fused_stream import FusedAdmission, StallingAdmission, init_slots
-from lckv.hybrid_fused import DRAFTERS, CopyFusedAdmission, prompt_bases
+from lckv.hybrid_fused import DRAFTERS, prompt_bases
 from lckv.magicdec_adapter import MagicDecAdapter
 from lckv.single_prefill import install_single_prefill
 from lckv.stage3_stream import run_stream
@@ -49,11 +53,9 @@ DRAFTERS = {**DRAFTERS, "model_g0": {"kind": "model", "gamma": 0}}
 def backend_for(kind, speculative, adapter, prompts, args):
     if kind == "stalled":
         return (StallingAdmission if speculative else FullKVStalling)(adapter, prompts)
-    if kind == "fused":
+    if kind in ("fused", "copy"):
         admission = FusedAdmission if speculative else FullKVFusedAdmission
         return admission(adapter, prompts, chunk=args.chunk)
-    if kind == "copy":
-        return CopyFusedAdmission(adapter, prompts, chunk=args.chunk)
     return DraftCookingAdmission(adapter, prompts, chunk=args.chunk, draft_chunk=args.chunk)
 
 

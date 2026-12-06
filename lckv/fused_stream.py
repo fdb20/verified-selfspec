@@ -111,6 +111,10 @@ def prefill_slot(adapter, slot, prompt):
 
 
 class StallingAdmission:
+    """Each round is MagicDec's fixed-shape call, so once the queue is empty it still
+    computes the slots whose request has finished; the fused backends' ragged calls skip
+    them. ``run_stream``'s ``work["idle_row_rounds"]`` says how often that happens."""
+
     def __init__(self, adapter, prompts):
         self.adapter, self.prompts = adapter, prompts
         self.queued = []

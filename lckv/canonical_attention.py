@@ -2,7 +2,9 @@
 
 MagicDec verifies all ``width`` drafted positions of a request in one causal FlashInfer
 call. Here each position gets its own single-query plan over exactly the KV it may see,
-which is the call a decode step makes, so the attention output is bitwise the same.
+which is the call a decode step makes. FlashInfer picks how to split a long KV from all
+requests' lengths, so a result can still differ in the last bit from a decode step taken
+when the other requests had other lengths.
 The plans depend only on the page tables, so they are built once per verify call, at
 the first layer, and reused by every later layer.
 """

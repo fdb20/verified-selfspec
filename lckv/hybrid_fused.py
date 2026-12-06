@@ -9,15 +9,11 @@ verify call.
 The switch hybrid makes a copy round when every request near the slowest one has a match
 of at least ``k`` tokens, and otherwise a model round with ``gamma`` draft calls.
 
-``lckv.stage3_stream.run_stream`` runs the rounds; this module has the index, the drafter
-settings and the backend that makes room in the draft cache for copied proposals.
+``lckv.stage3_stream.run_stream`` runs the rounds with ``lckv.fused_stream.FusedAdmission``;
+this module has the index and the drafter settings.
 """
 
 from __future__ import annotations
-
-import torch
-
-from lckv.fused_stream import FusedAdmission
 
 N_MAX = 8  # longest suffix looked up
 CAP = 16  # longest proposal kept in the index
@@ -92,20 +88,3 @@ class FastCopyState:
 def prompt_bases(prompts, *, n_min=2):
     """One index per document, built before timing (about a second per 32K prompt)."""
     return {name: PromptBase(prompt, n_min=n_min) for name, prompt in prompts.items()}
-
-
-def advance_draft_slots(adapter, counts):
-    """Advance request ``r``'s draft length by ``counts[r]``, as that many draft calls
-    would, without running them. Verification needs a live request's draft cache to be
-    ``width - 1`` tokens ahead; the verify call then overwrites those slots."""
-    pages = adapter.pages
-    final = [n + k for n, k in zip(pages.lengths(), counts, strict=True)]
-    with torch.inference_mode():
-        pages.write("draft_cachelens", final)
-        pages.set_table(pages.physical(final, draft=True), draft=True)
-
-
-class CopyFusedAdmission(FusedAdmission):
-    def advance(self, counts):
-        if any(counts):
-            advance_draft_slots(self.adapter, counts)

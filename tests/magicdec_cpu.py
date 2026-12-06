@@ -4,6 +4,13 @@ The model and backend are MagicDec's own files (``tests/magicdec``). FlashInfer'
 attention, KV append and RoPE, and ``einops.rearrange``, are replaced by small reference
 implementations, so the tests check scheduling, page tables and cache contents, not GPU
 kernel arithmetic. The model is a 3-layer, 128-wide Qwen-shaped transformer.
+
+The stand-ins keep FlashInfer 0.1.6's contract where a mistake would only show on a GPU:
+in CUDA-graph mode ``plan`` copies the layout into the buffers given at construction
+(MagicDec gives the engine's own tensors) and ``run`` reads those buffers, so a layout
+changed between plan and run, a batch-size change or an index buffer overflow raises.
+The engine is built in inference mode, as MagicDec's is, so in-place writes to its tensors
+outside inference mode raise too.
 """
 
 from __future__ import annotations
@@ -23,7 +30,23 @@ _LOADED = {}
 class PagedWrapper:
     """``BatchPrefillWithPagedKVCacheWrapper``: ``plan`` records the layout, ``run`` attends."""
 
-    def __init__(self, workspace, layout, use_cuda_graph=False, **buffers):
+    def __init__(
+        self,
+        workspace,
+        layout,
+        use_cuda_graph=False,
+        qo_indptr_buf=None,
+        paged_kv_indptr_buf=None,
+        paged_kv_indices_buf=None,
+        paged_kv_last_page_len_buf=None,
+    ):
+        self.graph = use_cuda_graph
+        self.buffers = (
+            qo_indptr_buf,
+            paged_kv_indptr_buf,
+            paged_kv_indices_buf,
+            paged_kv_last_page_len_buf,
+        )
         self._plan = None
 
     def plan(
@@ -39,24 +62,33 @@ class PagedWrapper:
         q_data_type=None,
         causal=True,
     ):
-        self._plan = (
-            qo_indptr,
-            paged_kv_indptr,
-            paged_kv_indices,
-            paged_kv_last_page_len,
-            num_qo_heads,
-            num_kv_heads,
-            head_dim,
-            page_size,
-            causal,
-        )
+        layout = (qo_indptr, paged_kv_indptr, paged_kv_indices, paged_kv_last_page_len)
+        assert all(t.dtype == torch.int32 and t.is_contiguous() for t in layout)
+        if self.graph:
+            qo, ptr, idx, last = self.buffers
+            if len(qo_indptr) != len(qo):
+                raise ValueError("CUDA-graph mode fixes the batch size")
+            if len(paged_kv_indices) > len(idx):
+                raise ValueError("page indices exceed the wrapper's buffer")
+            qo.copy_(qo_indptr)
+            ptr.copy_(paged_kv_indptr)
+            idx[: len(paged_kv_indices)].copy_(paged_kv_indices)
+            last.copy_(paged_kv_last_page_len)
+            layout = (qo, ptr, idx, last)
+        # FlashInfer schedules the kernels from host copies of these two arrays.
+        self.scheduled = (layout[0].tolist(), layout[1].tolist())
+        self._plan = (*layout, num_qo_heads, num_kv_heads, head_dim, page_size, causal)
 
     def run(self, q, kv_cache):
         qo, ptr, idx, last, heads, kv_heads, dim, page, causal = self._plan
+        if (qo.tolist(), ptr.tolist()) != self.scheduled:
+            raise RuntimeError("the planned layout changed before run")
+        assert q.is_contiguous() and int(qo[-1]) == q.shape[0]
         output = torch.empty_like(q)
         for row in range(last.numel()):
             q0, q1 = int(qo[row]), int(qo[row + 1])
             pages = idx[int(ptr[row]) : int(ptr[row + 1])].long()
+            assert 0 <= int(pages.min()) and int(pages.max()) < kv_cache.shape[0]
             length = (pages.numel() - 1) * page + int(last[row])
             keys = kv_cache[pages, 0].reshape(-1, kv_heads, dim)[:length]
             values = kv_cache[pages, 1].reshape(-1, kv_heads, dim)[:length]
@@ -79,10 +111,12 @@ def attend(q, k, v, causal):
 
 
 def single_prefill_with_kv_cache(q, k, v, causal=True, kv_layout="NHD"):
+    assert q.dim() == k.dim() == 3 and k.shape == v.shape and k.shape[0] >= q.shape[0]
     return attend(q, k, v, causal)
 
 
 def append_paged_kv_cache(k, v, append_indptr, kv_cache, indices, indptr, last_len):
+    assert all(t.is_contiguous() for t in (k, v, kv_cache, indices))
     page = kv_cache.shape[2]
     for row in range(last_len.numel()):
         a0, a1 = int(append_indptr[row]), int(append_indptr[row + 1])
@@ -90,6 +124,7 @@ def append_paged_kv_cache(k, v, append_indptr, kv_cache, indices, indptr, last_l
             continue
         pages = indices[int(indptr[row]) : int(indptr[row + 1])].long()
         total = (pages.numel() - 1) * page + int(last_len[row])
+        assert total >= a1 - a0 and int(pages.max()) < kv_cache.shape[0]
         positions = torch.arange(total - (a1 - a0), total)
         kv_cache[pages[positions // page], 0, positions % page] = k[a0:a1].to(kv_cache.dtype)
         kv_cache[pages[positions // page], 1, positions % page] = v[a0:a1].to(kv_cache.dtype)
@@ -241,7 +276,15 @@ def setup_caches(engine, max_batch_size, max_seq_length, draft_budget=0, window_
     engine.paged_kv_indices = int32(torch.empty(max_num_pages))
     engine.paged_kv_last_page_len = int32(torch.zeros(max_batch_size))
     engine.decode_buffer = engine.prefill_buffer = engine.draft_buffer = torch.empty(16)
-    engine.decode_wrapper = flashinfer.BatchPrefillWithPagedKVCacheWrapper(None, "NHD")
+    engine.decode_wrapper = flashinfer.BatchPrefillWithPagedKVCacheWrapper(
+        None,
+        "NHD",
+        use_cuda_graph=True,
+        qo_indptr_buf=engine.qo_indptr,
+        paged_kv_indptr_buf=engine.paged_kv_indptr,
+        paged_kv_indices_buf=engine.paged_kv_indices,
+        paged_kv_last_page_len_buf=engine.paged_kv_last_page_len,
+    )
     engine.prefill_wrapper = flashinfer.BatchPrefillWithPagedKVCacheWrapper(None, "NHD")
     if engine.is_spec:
         draft_pages = draft_budget // page + 1
@@ -251,7 +294,15 @@ def setup_caches(engine, max_batch_size, max_seq_length, draft_budget=0, window_
         engine.draft_paged_kv_indptr = int32(torch.arange(max_batch_size + 1) * draft_pages)
         engine.draft_paged_kv_indices = int32(torch.arange(engine.draft_num_pages))
         engine.draft_paged_kv_last_page_len = int32(torch.ones(max_batch_size))
-        engine.draft_wrapper = flashinfer.BatchPrefillWithPagedKVCacheWrapper(None, "NHD")
+        engine.draft_wrapper = flashinfer.BatchPrefillWithPagedKVCacheWrapper(
+            None,
+            "NHD",
+            use_cuda_graph=True,
+            qo_indptr_buf=engine.qo_indptr,
+            paged_kv_indptr_buf=engine.draft_paged_kv_indptr,
+            paged_kv_indices_buf=engine.draft_paged_kv_indices,
+            paged_kv_last_page_len_buf=engine.draft_paged_kv_last_page_len,
+        )
     config = engine.model.config
 
     def rope(q, k, indptr, offsets):
@@ -289,33 +340,19 @@ def make_engine(*, spec=True, batch=2, capacity=512, budget=129, seed=7, streame
     )
     engine.model = make_model(seed)
     budget = budget if spec else 0
+
+    def setup():
+        # MagicDec's setup_caches runs in inference mode, so its tensors are inference tensors.
+        with torch.inference_mode():
+            setup_caches(engine, batch, capacity, budget)
+
     if streamed is None:
-        setup_caches(engine, batch, capacity, budget)
+        setup()
     else:
         from lckv.streamed_prefill import build_streamed_engine
 
-        build_streamed_engine(
-            engine, lambda: setup_caches(engine, batch, capacity, budget), draft_allocation=streamed
-        )
-    alias_decode_buffers(engine)
+        build_streamed_engine(engine, setup, draft_allocation=streamed)
     return engine
-
-
-def alias_decode_buffers(engine):
-    """Make planning copy into the engine's pointer tensors, as FlashInfer's CUDA-graph
-    wrapper does with the buffers MagicDec gives it."""
-    wrapper = engine.decode_wrapper
-    buffers = (engine.qo_indptr, engine.paged_kv_indptr, engine.paged_kv_last_page_len)
-    plan = wrapper.plan
-
-    def copying_plan(**pointers):
-        for buffer, name in zip(
-            buffers, ("qo_indptr", "paged_kv_indptr", "paged_kv_last_page_len")
-        ):
-            buffer.copy_(pointers[name])
-        return plan(**pointers)
-
-    wrapper.plan = copying_plan
 
 
 def prompts(batch=2, length=288, seed=11, vocab=97):

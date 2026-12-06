@@ -25,7 +25,7 @@ from itertools import accumulate
 
 import torch
 
-from lckv.hybrid_fused import CopyFusedAdmission
+from lckv.fused_stream import FusedAdmission
 from lckv.ragged_verify import plan_ragged
 
 
@@ -104,7 +104,7 @@ def draft_cooking(adapter, pending, chunks):
     return predictions.reshape(-1).tolist()
 
 
-class DraftCookingAdmission(CopyFusedAdmission):
+class DraftCookingAdmission(FusedAdmission):
     """Fused admission whose draft calls carry a chunk for every cooking request too.
 
     ``chunk`` is the verify call's chunk, ``draft_chunk`` the draft calls' (default: the

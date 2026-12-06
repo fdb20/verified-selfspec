@@ -132,15 +132,13 @@ def run_stream(
         before = backend.snapshot()
         inputs = [[token] for token in pending]
         if round_kind == "copy":
-            steps, advance = 0, [0] * capacity
+            steps, proposed = 0, dict.fromkeys(live, 0)
             for s in live:
                 n, proposal = matches[s]
                 if n >= threshold:
                     proposal = proposal[: max(0, min(drafter["width"], remaining[s] - 1))]
                     inputs[s].extend(proposal)
-                    advance[s] = len(proposal)
-            backend.advance(advance)
-            proposed = {s: advance[s] for s in live}
+                    proposed[s] = len(proposal)
         else:
             gamma = drafter["gamma"] if round_kind == "model" else 0
             steps = min(gamma, max(remaining.values()) - 1) if live else 0

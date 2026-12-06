@@ -68,6 +68,10 @@ class OffloadController:
         self.store.lengths = list(lengths)
 
     def begin_round(self, width):
+        if width > self.store.max_width:
+            raise ValueError(
+                f"the host journal holds rounds of at most {self.store.max_width} tokens"
+            )
         self.store.round_width = width
 
     def run_layer(self, layer, compute):

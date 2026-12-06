@@ -1,7 +1,12 @@
 """The benchmark scripts' logic, on the CPU engine."""
 
 import argparse
+import json
 import math
+import os
+import subprocess
+import sys
+from pathlib import Path
 
 import decode_bench
 import magicdec_cpu
@@ -74,3 +79,93 @@ def test_serve_bench_arms_serve_the_full_kv_tokens(monkeypatch):
     expected = [r["token_ids"] for r in records["full_stalled"]["requests"]]
     for record in records.values():
         assert [r["token_ids"] for r in record["requests"]] == expected
+
+
+def run_script(tmp_path, name, *arguments):
+    """Run a script's ``main`` in a subprocess on the CPU engine; returns its record and
+    the number of processes that built an engine."""
+    root = Path(__file__).resolve().parents[1]
+    log, out = tmp_path / "engines.txt", tmp_path / "out.json"
+    env = dict(
+        os.environ,
+        LCKV_CPU_ENGINE=str(log),
+        PYTHONPATH=os.pathsep.join([str(root / "tests" / "cpu_site"), str(root)]),
+    )
+    subprocess.run(
+        [
+            sys.executable,
+            str(root / "scripts" / name),
+            *arguments,
+            "--checkpoint",
+            "",
+            "--out",
+            str(out),
+        ],
+        env=env,
+        check=True,
+        capture_output=True,
+    )
+    engines = log.read_text().split()
+    return json.loads(out.read_text()), len(engines), len(set(engines))
+
+
+def test_decode_bench_main(tmp_path):
+    prompts = tmp_path / "prompts.json"
+    prompts.write_text(json.dumps(magicdec_cpu.prompts(batch=3, length=288)))
+    record, engines, processes = run_script(
+        tmp_path,
+        "decode_bench.py",
+        "--prompts",
+        str(prompts),
+        "--context",
+        "288",
+        "--batch",
+        "3",
+        "--gamma",
+        "3",
+        "7",
+        "--budget",
+        "129",
+        "--new-tokens",
+        "30",
+        "--samples",
+        "2",
+        "--single-prefill",
+    )
+    assert engines == processes == 2
+    assert [row["requests_identical_to_full_kv"] for row in record["speculative"]] == [3, 3]
+
+
+def test_serve_bench_main(tmp_path):
+    prompts = tmp_path / "prompts.json"
+    rows = {
+        name: magicdec_cpu.prompts(batch=1, length=544, seed=31 + i)[0]
+        for i, name in enumerate("abcde")
+    }
+    prompts.write_text(json.dumps(rows))
+    record, engines, processes = run_script(
+        tmp_path,
+        "serve_bench.py",
+        "--prompts",
+        str(prompts),
+        "--context",
+        "544",
+        "--batch",
+        "3",
+        "--requests",
+        "7",
+        "--min-new-tokens",
+        "5",
+        "--max-new-tokens",
+        "30",
+        "--arms",
+        "full_stalled",
+        "spec_cooked",
+        "hybrid_fused",
+        "--chunk",
+        "128",
+        "--budget",
+        "129",
+    )
+    assert engines == processes == 3
+    assert [arm["requests_identical_to_full_stalled"] for arm in record["arms"]] == [7, 7, 7]

@@ -14,9 +14,9 @@ class MagicDecAdapter:
 
     ``verifier="fast"`` is MagicDec's verify call: all drafted positions of a request in
     one batched call. ``verifier="exact"`` runs the same call with every projection,
-    norm and attention evaluated in the shapes of a decode step, so its predictions are
-    bitwise those of normal decoding (``lckv.canonical_projections``,
-    ``lckv.canonical_attention``).
+    norm and attention evaluated in the shapes of a decode step (``lckv.canonical_projections``,
+    ``lckv.canonical_attention``), so the width of the verify call no longer changes the
+    rounding; on GPU it gave the full-KV tokens in all 24 test cases of the report.
     """
 
     def __init__(self, engine, *, verifier="fast", stable_draft=False):
