@@ -197,14 +197,16 @@ class PagedCache:
             final = [n + 1 for n in self.lengths(draft=True)]
             self.set_table(self.physical(final, True), True)
             engine.draft_cachelens.add_(1)
-        self.plan(engine.draft_wrapper if draft else engine.decode_wrapper, dec_len, draft)
+        wrapper = engine.draft_wrapper if draft else engine.decode_wrapper
+        self.plan(wrapper, engine.qo_indptr * dec_len, draft)
 
-    def plan(self, wrapper, width, draft=False):
+    def plan(self, wrapper, qo_indptr, draft=False):
+        """Plan ``wrapper`` over the current target (or draft) page table."""
         engine = self.engine
         prefix = "draft_" if draft else ""
         config = engine.model.config
         wrapper.plan(
-            qo_indptr=engine.qo_indptr * width,
+            qo_indptr=qo_indptr,
             paged_kv_indptr=getattr(engine, prefix + "paged_kv_indptr"),
             paged_kv_indices=getattr(engine, prefix + "paged_kv_indices"),
             paged_kv_last_page_len=getattr(engine, prefix + "paged_kv_last_page_len"),
