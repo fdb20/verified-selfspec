@@ -1,0 +1,64 @@
+gpu,model,study,label,context,batch,full_ms,full_host_ms,source
+H100,7B Instruct-1M,lc256k calibration,calibration-s32544-b1,32544,1,10.135122,0.497851,origin/report-evidence-2026-11-29:experiments/results/2026-11-27-long-context-256k/calibration-s32544-b1/run/study-report.json
+H100,7B Instruct-1M,lc256k calibration,calibration-s32544-b4,32544,4,11.913316,0.598912,origin/report-evidence-2026-11-29:experiments/results/2026-11-27-long-context-256k/calibration-s32544-b4/run/study-report.json
+H100,7B Instruct-1M,lc256k calibration,calibration-s65312-b1,65312,1,10.426696,0.565443,origin/report-evidence-2026-11-29:experiments/results/2026-11-27-long-context-256k/calibration-s65312-b1/run/study-report.json
+H100,7B Instruct-1M,lc256k calibration,calibration-s65312-b4,65312,4,14.142273,0.770148,origin/report-evidence-2026-11-29:experiments/results/2026-11-27-long-context-256k/calibration-s65312-b4/run/study-report.json
+H100,7B Instruct-1M,lc256k spine,spine-s130848-b1,130848,1,11.426608,0.578236,origin/report-evidence-2026-11-29:experiments/results/2026-11-27-long-context-256k/spine-s130848-b1/run/study-report.json
+H100,7B Instruct-1M,lc256k spine,spine-s130848-b4,130848,4,19.84592,1.118819,origin/report-evidence-2026-11-29:experiments/results/2026-11-27-long-context-256k/spine-s130848-b4/run/study-report.json
+H100,7B Instruct-1M,lc256k spine,spine-s261920-b1,261920,1,18.965706,1.053646,origin/report-evidence-2026-11-29:experiments/results/2026-11-27-long-context-256k/spine-s261920-b1/run/study-report.json
+H100,7B Instruct-1M,lc256k spine,spine-s261920-b4,261920,4,30.335914,2.086759,origin/report-evidence-2026-11-29:experiments/results/2026-11-27-long-context-256k/spine-s261920-b4/run/study-report.json
+H100,7B Instruct-1M,"lc256k spine (host noise, I-19)",spine-s261920-b1-k8193,261920,1,19.841152,1.336752,origin/report-evidence-2026-11-29:experiments/results/2026-11-27-long-context-256k/spine-s261920-b1-k8193/run/study-report.json
+H100,7B Instruct-1M,batch32k,batch32k-s32544-b4,32544,4,12.411377,0.6957,origin/report-evidence-2026-11-29:experiments/results/2026-11-29-h100-batch-32k/batch32k-s32544-b4/run/study-report.json
+H100,7B Instruct-1M,batch32k,batch32k-s32544-b8,32544,8,14.634927,0.977555,origin/report-evidence-2026-11-29:experiments/results/2026-11-29-h100-batch-32k/batch32k-s32544-b8/run/study-report.json
+H100,7B Instruct-1M,batch32k,batch32k-s32544-b16,32544,16,20.991074,1.615218,origin/report-evidence-2026-11-29:experiments/results/2026-11-29-h100-batch-32k/batch32k-s32544-b16/run/study-report.json
+H100,7B Instruct-1M,batch32k,batch32k-s32544-b24,32544,24,26.437314,2.120574,origin/report-evidence-2026-11-29:experiments/results/2026-11-29-h100-batch-32k/batch32k-s32544-b24/run/study-report.json.gz
+H100,7B Instruct-1M,repeat,repeat-s130848-b4-a,130848,4,19.893878,1.318056,1418b48:experiments/results/2026-11-29-h100-repeats-compile2/repeat-s130848-b4-a/run/study-report.json
+H100,7B Instruct-1M,repeat,repeat-s130848-b4-b,130848,4,19.205278,1.168089,1418b48:experiments/results/2026-11-29-h100-repeats-compile2/repeat-s130848-b4-b/run/study-report.json
+H100,7B Instruct-1M,repeat,repeat-s261920-b4,261920,4,30.873317,2.507183,1418b48:experiments/results/2026-11-29-h100-repeats-compile2/repeat-s261920-b4/run/study-report.json
+H100,7B Instruct-1M,repeat,repeat-s32544-b16,32544,16,19.896761,1.18856,1418b48:experiments/results/2026-11-29-h100-repeats-compile2/repeat-s32544-b16/run/study-report.json
+H100,7B Instruct-1M,repeat,repeat-s32544-b24,32544,24,25.600869,1.779929,1418b48:experiments/results/2026-11-29-h100-repeats-compile2/repeat-s32544-b24/run/study-report.json
+H100,7B Instruct-1M,compile probe (eager arms),compile2-s32544-b4,32544,4,12.020157,0.592911,1418b48:experiments/results/2026-11-29-h100-repeats-compile2/compile2-s32544-b4/run/study-report.json
+H100,7B Instruct-1M,extensions sweep,sweep-s8096-b4,8096,4,10.006363,0.439565,1418b48:experiments/results/2026-11-29-h100-extensions/sweep-s8096-b4/run/study-report.json
+H100,7B Instruct-1M,extensions sweep,sweep-s16288-b4,16288,4,10.60896,0.50515,1418b48:experiments/results/2026-11-29-h100-extensions/sweep-s16288-b4/run/study-report.json
+H100,7B Instruct-1M,profile job (traced process),profile-s32544-b16,32544,16,20.300875,1.270422,1418b48:experiments/results/2026-11-29-h100-extensions/profile-s32544-b16/run/study-report.json
+H100,7B Instruct-1M,profile job (traced process),profile-s130848-b4,130848,4,19.913536,1.267419,1418b48:experiments/results/2026-11-29-h100-extensions/profile-s130848-b4/run/study-report.json
+H100,7B Instruct-1M,draft lengths,draftlen-s32544-b16,32544,16,19.570981,1.068288,00b153e:experiments/results/2026-11-30-h100-compilediag-draftlen/draftlen-s32544-b16/run/study-report.json.gz
+H100,7B Instruct-1M,draft lengths,draftlen-s130848-b4,130848,4,20.041068,1.335842,00b153e:experiments/results/2026-11-30-h100-compilediag-draftlen/draftlen-s130848-b4/run/study-report.json
+H100,7B Instruct-1M,compile3 (eager arms),compile3-s32544-b4,32544,4,12.131228,0.688278,00b153e:experiments/results/2026-11-30-h100-compile3/compile3-s32544-b4/run/study-report.json
+H100,7B Instruct-1M,compile3 (eager arms),compile3-s130848-b4,130848,4,19.987283,1.335183,00b153e:experiments/results/2026-11-30-h100-compile3/compile3-s130848-b4/run/study-report.json
+H100,14B base,14B model size,20261129T194830.745633Z-model-size-14b-v1-m14b-s32544-b4,32544,4,25.242273,0.757861,81d0328:experiments/results/2026-11-29-m14b-s32544-b4/20261129T194830.745633Z-model-size-14b-v1-m14b-s32544-b4/result/study-report.json
+H100,14B base,14B model size,20261129T194854.146888Z-model-size-14b-v1-m14b-s32544-b4,32544,4,24.742081,0.660448,81d0328:experiments/results/2026-11-29-m14b-s32544-b4/20261129T194854.146888Z-model-size-14b-v1-m14b-s32544-b4/result/study-report.json
+H100,14B base,14B model size,20261129T204811.111945Z-model-size-14b-v1-m14b-s48160-b4,48160,4,28.422343,0.697672,81d0328:experiments/results/2026-11-29-m14b-s48160-b4/20261129T204811.111945Z-model-size-14b-v1-m14b-s48160-b4/result/study-report.json
+H100,14B base,14B model size,20261129T204859.629584Z-model-size-14b-v1-m14b-s65312-b2,65312,2,32.184633,0.83816,81d0328:experiments/results/2026-11-29-m14b-s65312-b2/20261129T204859.629584Z-model-size-14b-v1-m14b-s65312-b2/result/study-report.json
+H100,14B base,14B model size,20261130T003706.267293Z-model-size-14b-v1-m14b-s48160-b4,48160,4,28.669271,0.75255,81d0328:experiments/results/2026-11-30-m14b-second-allocations/20261130T003706.267293Z-model-size-14b-v1-m14b-s48160-b4/result/study-report.json
+H100,14B base,14B model size,20261130T003731.916357Z-model-size-14b-v1-m14b-s65312-b2,65312,2,24.670937,0.595181,81d0328:experiments/results/2026-11-30-m14b-second-allocations/20261130T003731.916357Z-model-size-14b-v1-m14b-s65312-b2/result/study-report.json
+A100-80GB,7B base,verifier-by-context control,a100-c1952-b1025,1952,4,14.398914,0.516677,d9cda48:experiments/results/2026-11-29-speedup-control-gpus/a100-c1952-b1025/run/control-report.json
+A100-80GB,7B base,verifier-by-context control,a100-c32544-b1025,32544,4,18.691986,0.905697,d9cda48:experiments/results/2026-11-29-speedup-control-gpus/a100-c32544-b1025/run/control-report.json
+A100-80GB,7B base,verifier-by-context control,a100-c32544-b2049,32544,4,18.650352,0.929549,d9cda48:experiments/results/2026-11-29-speedup-control-gpus/a100-c32544-b2049/run/control-report.json
+A100-80GB,7B base,verifier-by-context control,a100-c8096-b1025,8096,4,16.885862,0.735338,d9cda48:experiments/results/2026-11-29-speedup-control-gpus/a100-c8096-b1025/run/control-report.json
+A100-80GB,7B base,verifier-by-context control,a100-c8096-b2049,8096,4,15.151615,0.503521,d9cda48:experiments/results/2026-11-29-speedup-control-gpus/a100-c8096-b2049/run/control-report.json
+H100,7B base,verifier-by-context control,h100-c32544-b1025,32544,4,13.494411,0.741547,d9cda48:experiments/results/2026-11-29-speedup-control-gpus/h100-c32544-b1025/run/control-report.json
+H100,7B base,verifier-by-context control,h100-c32544-b2049,32544,4,12.106377,0.646119,d9cda48:experiments/results/2026-11-29-speedup-control-gpus/h100-c32544-b2049/run/control-report.json
+H100,7B base,verifier-by-context control,h100-c32544-x1025,32544,4,12.301034,0.693244,d9cda48:experiments/results/2026-11-29-speedup-control-gpus/h100-c32544-x1025/run/control-report.json
+H100,7B base,verifier-by-context control,h100-c8096-b1025,8096,4,9.86519,0.450126,d9cda48:experiments/results/2026-11-29-speedup-control-gpus/h100-c8096-b1025/run/control-report.json
+H100,7B base,verifier-by-context control,h100-c8096-b2049,8096,4,10.068495,0.469951,d9cda48:experiments/results/2026-11-29-speedup-control-gpus/h100-c8096-b2049/run/control-report.json
+L4,7B base,verifier-by-context control,l4-c1952-b1025,1952,4,62.667017,0.595686,d9cda48:experiments/results/2026-11-29-speedup-control-gpus/l4-c1952-b1025/run/control-report.json
+L4,7B base,verifier-by-context control,l4-c8096-b1025,8096,4,69.084698,0.840378,d9cda48:experiments/results/2026-11-29-speedup-control-gpus/l4-c8096-b1025/run/control-report.json
+L4,7B base,verifier-by-context control,l4-c8096-b2049,8096,4,69.044367,0.831461,d9cda48:experiments/results/2026-11-29-speedup-control-gpus/l4-c8096-b2049/run/control-report.json
+A100-80GB,7B base,verifier-by-context control,a100-c32544-b1025,32544,4,18.666699,0.712417,d9cda48:experiments/results/2026-11-29-speedup-control-gpus-allocation-2/a100-c32544-b1025/run/control-report.json
+A100-80GB,7B base,verifier-by-context control,a100-c32544-b2049,32544,4,19.069458,0.834316,d9cda48:experiments/results/2026-11-29-speedup-control-gpus-allocation-2/a100-c32544-b2049/run/control-report.json
+H100,7B base,verifier-by-context control,h100-c32544-b1025,32544,4,11.968177,0.585286,d9cda48:experiments/results/2026-11-29-speedup-control-gpus-allocation-2/h100-c32544-b1025/run/control-report.json
+H100,7B base,verifier-by-context control,h100-c32544-b2049,32544,4,12.027967,0.619239,d9cda48:experiments/results/2026-11-29-speedup-control-gpus-allocation-2/h100-c32544-b2049/run/control-report.json
+L40S,7B base,verifier-by-context control,c1952-b1025,1952,4,24.104663,0.602546,origin/report-evidence-2026-11-29:experiments/results/2026-11-25-speedup-control/c1952-b1025/run/control-report.json
+L40S,7B base,verifier-by-context control,c1952-x1025,1952,4,23.687502,0.446371,origin/report-evidence-2026-11-29:experiments/results/2026-11-25-speedup-control/c1952-x1025/run/control-report.json
+L40S,7B base,verifier-by-context control,c32544-b1025,32544,4,33.889379,0.813696,origin/report-evidence-2026-11-29:experiments/results/2026-11-25-speedup-control/c32544-b1025/run/control-report.json
+L40S,7B base,verifier-by-context control,c32544-b2049,32544,4,33.915526,0.820587,origin/report-evidence-2026-11-29:experiments/results/2026-11-25-speedup-control/c32544-b2049/run/control-report.json
+L40S,7B base,verifier-by-context control,c32544-x1025,32544,4,33.817006,0.786176,origin/report-evidence-2026-11-29:experiments/results/2026-11-25-speedup-control/c32544-x1025/run/control-report.json
+L40S,7B base,verifier-by-context control,c8096-b1025,8096,4,26.007835,0.630097,origin/report-evidence-2026-11-29:experiments/results/2026-11-25-speedup-control/c8096-b1025/run/control-report.json
+L40S,7B base,verifier-by-context control,c8096-b2049,8096,4,26.037057,0.639628,origin/report-evidence-2026-11-29:experiments/results/2026-11-25-speedup-control/c8096-b2049/run/control-report.json
+L40S,7B base,verifier-by-context control,c8096-x1025,8096,4,25.929159,0.595637,origin/report-evidence-2026-11-29:experiments/results/2026-11-25-speedup-control/c8096-x1025/run/control-report.json
+L40S,7B base,32K study,b4,32544,4,33.75141,0.763302,origin/report-evidence-2026-11-29:experiments/results/2026-11-02-long-context-study/b4/run/study-report.json
+L40S,7B base,32K study,b5,32544,5,35.724052,0.567609,origin/report-evidence-2026-11-29:experiments/results/2026-11-02-long-context-study/b5/run/study-report.json
+L40S,7B base,32K study,b9,32544,9,47.444176,1.32216,origin/report-evidence-2026-11-29:experiments/results/2026-11-02-long-context-study/b9/run/study-report.json
+L40S,7B base,32K study,b10,32544,10,49.596693,1.184798,origin/report-evidence-2026-11-29:experiments/results/2026-11-02-long-context-study/b10/run/study-report.json
+L40S,7B base,32K study,b13,32544,13,57.690308,1.475837,origin/report-evidence-2026-11-29:experiments/results/2026-11-02-long-context-study/b13/run/study-report.json
