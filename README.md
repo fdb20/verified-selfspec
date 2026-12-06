@@ -112,4 +112,7 @@ study harnesses, run-time hash checks and per-call validation. On CPU it gives t
 development version's outputs exactly: the same tokens, the same per-round draft and
 acceptance counts and the same host cache bytes in all 132 cases we compared (static
 decoding, serving with every admission policy and drafter, offload, and repeated prefills
-on one engine).
+on one engine). On an H100 it reproduces the report's 128K row (four 130,848-token prompts,
+batch 4, draft lengths 3 and 7): the same prompts, the same output tokens for every request
+and draft length, the same round counts (127, 43, 35), and decode speedups of 1.13x and
+0.74x against the archived 1.09-1.17x and 0.74-0.81x (`results/gpu_check/h100-128k.json`).
