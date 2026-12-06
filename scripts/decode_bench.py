@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import argparse
 import gc
+import hashlib
 import json
 import statistics
 import time
@@ -151,6 +152,10 @@ def main():
         "gpu": torch.cuda.get_device_name(),
         "torch": torch.__version__,
         "magicdec_commit": MAGICDEC_COMMIT,
+        "prompt_sha256": [
+            hashlib.sha256(json.dumps(row, separators=(",", ":")).encode()).hexdigest()
+            for row in prompts
+        ],
         "full_kv": full,
         "speculative": speculative,
     }
