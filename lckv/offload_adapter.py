@@ -79,6 +79,7 @@ class OffloadAdapter:
                 else:
                     engine.encode = native
         if self._caches()[0].kv_cache is None:  # freed after the previous prefill
+            self.controller = None  # free the staging slots first
             with torch.inference_mode():
                 for cache in self._caches():
                     cache.kv_cache = torch.zeros(self.shape, dtype=self.dtype, device=engine.device)

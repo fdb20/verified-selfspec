@@ -61,3 +61,30 @@ def test_corrected_snapkv_mask_keeps_outputs():
     fix_snapkv_mask(engine)
     result = decode_speculative(MagicDecAdapter(engine), prompts, gamma=3, max_new_tokens=50)
     assert result["token_ids"] == expected["token_ids"]
+
+
+@pytest.mark.parametrize("verifier", ["fast", "exact"])
+@pytest.mark.parametrize("stable_draft", [False, True])
+def test_one_engine_serves_repeated_prefills(verifier, stable_draft):
+    """The decode benchmark prefills one engine again for every sample and draft length."""
+    prompt_sets = [magicdec_cpu.prompts(batch=3, length=288, seed=seed) for seed in (40, 41)]
+    expected = [full_kv(prompts, [30, 45, 20], (), 512)["token_ids"] for prompts in prompt_sets]
+    engine = magicdec_cpu.make_engine(batch=3, capacity=512)
+    adapter = MagicDecAdapter(engine, verifier=verifier, stable_draft=stable_draft)
+    draft_caches = None
+    for index, gamma in enumerate([3, 7, 7, 3, 1]):
+        result = decode_speculative(
+            adapter, prompt_sets[index % 2], gamma=gamma, max_new_tokens=[30, 45, 20]
+        )
+        assert result["token_ids"] == expected[index % 2]
+        caches = [layer.attention.kv_cache.draft_cache for layer in engine.model.layers]
+        if stable_draft and draft_caches is not None:
+            assert all(a is b for a, b in zip(caches, draft_caches))
+        draft_caches = caches
+
+
+@pytest.mark.parametrize("length, budget", [(256, 129), (288, 130), (160, 257)])
+def test_prefill_rejects_lengths_snapkv_cannot_use(length, budget):
+    engine = magicdec_cpu.make_engine(batch=2, capacity=512, budget=budget)
+    with pytest.raises(ValueError, match="128 k"):
+        MagicDecAdapter(engine).prefill(magicdec_cpu.prompts(batch=2, length=length))

@@ -159,9 +159,27 @@ class PagedCache:
                         shape, dtype=geometry.dtype, device=geometry.device
                     )
 
+    def check_prompts(self, prompt_lengths):
+        """MagicDec runs SnapKV only in a short last prefill chunk, and writes a draft cache
+        of ``128 k + 1`` tokens; other lengths silently leave the draft cache empty or
+        out of step with the page tables."""
+        engine, length = self.engine, prompt_lengths[0]
+        if any(n != length for n in prompt_lengths) or length > engine.max_length:
+            raise ValueError("prompts must have equal lengths within the cache capacity")
+        if engine.is_spec and (
+            length % PAGE != 32
+            or engine.draft_budget % PAGE != 1
+            or not engine.draft_budget <= length
+        ):
+            raise ValueError(
+                "speculation needs prompts of 128 k + 32 tokens and a draft budget of "
+                "128 k + 1 tokens, at most the prompt length"
+            )
+
     def after_prefill(self, prompt_lengths):
         """Record the prompt lengths and regrow the draft cache for the whole output."""
         engine = self.engine
+        self.check_prompts(prompt_lengths)
         self.prefix = list(prompt_lengths)
         with self.torch.inference_mode():
             if engine.is_spec:

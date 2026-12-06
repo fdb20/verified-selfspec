@@ -69,6 +69,8 @@ def prefill_slot(adapter, slot, prompt):
     pages and put back afterwards. Other slots are not touched.
     """
     engine, pages = adapter.engine, adapter.pages
+    if len(prompt) != pages.prefix[slot]:
+        raise ValueError("the prompt must have the length the slot was set up for")
     stride = engine.max_num_pages_per_request
     draft_pages = engine.draft_budget // engine.page_size + 1 if engine.is_spec else 0
     caches = [layer.attention.kv_cache for layer in engine.model.layers]
@@ -156,6 +158,8 @@ class FusedAdmission:
     def __init__(self, adapter, prompts, *, chunk):
         self.adapter, self.prompts, self.chunk = adapter, prompts, chunk
         self.prompt_length = adapter.pages.prefix[0]
+        if any(len(prompt) != self.prompt_length for prompt in prompts.values()):
+            raise ValueError("every prompt must have the length the slots were set up for")
         self.body = self.prompt_length - WINDOW
         self.cooking = {}  # slot -> {"document", "cursor"}
         self.chunks = {}  # tokens each cooking slot carries in this round

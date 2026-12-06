@@ -36,6 +36,7 @@ class MagicDecAdapter:
 
     def prefill(self, prompts):
         """Prefill equal-length prompts; returns each request's first output token."""
+        self.pages.check_prompts([len(prompt) for prompt in prompts])
         self.pages.before_prefill()
         first = self.engine.encode(self._ids(prompts))[:, -1].tolist()
         self.pages.after_prefill([len(prompt) for prompt in prompts])

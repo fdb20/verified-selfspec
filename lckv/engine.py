@@ -8,6 +8,8 @@ picks the model's configuration from that name.
 
 from __future__ import annotations
 
+import multiprocessing
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 MAGICDEC_COMMIT = "09cd671c01bc87f7570d3243c46200a96f0fc0b4"
@@ -87,3 +89,15 @@ def cuda_memory(torch):
         "reserved": torch.cuda.memory_reserved(),
         "peak_allocated": torch.cuda.max_memory_allocated(),
     }
+
+
+def in_own_process(function, *args):
+    """Run ``function(*args)`` in a fresh process and return its result.
+
+    MagicDec's ``setup_caches`` registers global custom operators whose kernels capture
+    the engine (``mylib::target_decode`` and others), so a process can set up only one
+    engine. Scripts that compare engines run each one this way.
+    """
+    context = multiprocessing.get_context("spawn")
+    with ProcessPoolExecutor(max_workers=1, mp_context=context) as pool:
+        return pool.submit(function, *args).result()

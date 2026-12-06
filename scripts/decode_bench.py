@@ -14,7 +14,6 @@ is the full-KV decode time over the speculative one (medians).
 from __future__ import annotations
 
 import argparse
-import gc
 import hashlib
 import json
 import statistics
@@ -25,7 +24,7 @@ import torch
 from lckv import lm_head_rows
 from lckv.data import book_prompts, load_prompts
 from lckv.decoding import decode_full, decode_speculative
-from lckv.engine import MAGICDEC_COMMIT, cuda_memory, load_engine
+from lckv.engine import MAGICDEC_COMMIT, cuda_memory, in_own_process, load_engine
 from lckv.magicdec_adapter import MagicDecAdapter
 from lckv.single_prefill import install_single_prefill
 
@@ -77,8 +76,9 @@ def summarize(samples, gamma):
     else:
         rounds = last["rounds"]
         out["rounds"] = len(rounds)
+        # Requests that have finished still take part in a round but emit nothing.
         out["accepted"] = sum(sum(r[2]) for r in rounds)
-        out["proposed"] = sum(r[0] * len(r[2]) for r in rounds)
+        out["proposed"] = sum(r[0] for r in rounds for count in r[1] if count)
         # A static batch advances at its slowest request: decoded tokens per round.
         decoded = max(len(row) for row in last["token_ids"]) - 1
         out["tokens_per_round"] = decoded / len(rounds)
@@ -86,7 +86,10 @@ def summarize(samples, gamma):
 
 
 def run_engine(args, prompts, gammas):
-    """Warm up and time every gamma in ``gammas`` (``[None]``: full KV) on one engine."""
+    """Warm up and time every gamma in ``gammas`` (``[None]``: full KV) on one engine.
+
+    Runs in its own process (``lckv.engine.in_own_process``).
+    """
     speculative = gammas != [None]
     capacity = -(-(args.context + args.new_tokens + max(g or 0 for g in gammas) + 1) // 128) * 128
     engine = load_engine(
@@ -108,10 +111,6 @@ def run_engine(args, prompts, gammas):
         for gamma in gammas if index % 2 == 0 else gammas[::-1]:
             samples[gamma].append(run_sample(adapter, prompts, args, gamma))
     memory = cuda_memory(torch)
-    del adapter, engine
-    gc.collect()
-    torch.cuda.empty_cache()
-    torch.cuda.reset_peak_memory_stats()
     return [dict(summarize(samples[g], g), memory=memory, capacity=capacity) for g in gammas]
 
 
@@ -133,15 +132,17 @@ def main():
     args = parser.parse_args()
 
     if args.prompts:
-        prompts = [row[: args.context] for row in load_prompts(args.prompts)[: args.batch]]
+        rows = load_prompts(args.prompts)
+        rows = list(rows.values()) if isinstance(rows, dict) else rows
+        prompts = [row[: args.context] for row in rows[: args.batch]]
     else:
         from transformers import AutoTokenizer
 
         prompts = book_prompts(
             AutoTokenizer.from_pretrained(args.tokenizer), args.context, args.batch
         )
-    full, *_ = run_engine(args, prompts, [None])
-    speculative = run_engine(args, prompts, args.gamma)
+    full, *_ = in_own_process(run_engine, args, prompts, [None])
+    speculative = in_own_process(run_engine, args, prompts, args.gamma)
     for row in speculative:
         row["decode_speedup"] = full["decode_s_median"] / row["decode_s_median"]
         row["requests_identical_to_full_kv"] = sum(

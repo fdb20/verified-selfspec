@@ -105,3 +105,11 @@ def test_copy_index_matches_direct_search():
         assert state.lookup(2) == lookup_reference(sequence, 2)
         state.extend([token])
         sequence.append(token)
+
+
+def test_fused_admission_rejects_prompts_of_another_length():
+    engine = magicdec_cpu.make_engine(batch=BATCH, capacity=544 + 480)
+    adapter = MagicDecAdapter(engine)
+    init_slots(adapter, 544)
+    with pytest.raises(ValueError, match="length"):
+        FusedAdmission(adapter, {**prompts(544), "f": [1] * 416}, chunk=128)

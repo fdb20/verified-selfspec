@@ -39,7 +39,7 @@ image = (
         "pyyaml",
         "tqdm",
         "huggingface_hub",
-        "pyarrow",
+        "pyarrow==25.0.1",  # the last release that runs with NumPy 1.26
     )
     .run_commands(
         "pip install --no-deps flashinfer==0.1.6 -i https://flashinfer.ai/whl/cu121/torch2.4/",

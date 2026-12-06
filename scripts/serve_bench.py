@@ -15,7 +15,6 @@ that time; each speculative arm is compared with ``full_stalled``, request by re
 from __future__ import annotations
 
 import argparse
-import gc
 import json
 import time
 
@@ -24,7 +23,7 @@ import torch
 from lckv import lm_head_rows
 from lckv.data import book_windows, load_prompts
 from lckv.draft_cooking import DraftCookingAdmission
-from lckv.engine import MAGICDEC_COMMIT, cuda_memory, load_engine
+from lckv.engine import MAGICDEC_COMMIT, cuda_memory, in_own_process, load_engine
 from lckv.full_kv_fused import FullKVFusedAdmission, FullKVStalling
 from lckv.fused_stream import FusedAdmission, StallingAdmission, init_slots
 from lckv.hybrid_fused import DRAFTERS, CopyFusedAdmission, prompt_bases
@@ -59,6 +58,7 @@ def backend_for(kind, speculative, adapter, prompts, args):
 
 
 def run_arm(name, args, prompts, stream, limits, eos):
+    """Serve the stream with one arm on a new engine (in its own process)."""
     speculative, kind, drafter = ARMS[name]
     drafter = DRAFTERS[drafter]
     # Room past the prompt for the longest output plus a verify, and for one chunk.
@@ -75,11 +75,19 @@ def run_arm(name, args, prompts, stream, limits, eos):
     if args.lm_head == "needed":
         lm_head_rows.install(engine)
     adapter = MagicDecAdapter(engine)
+    # One short request first, untimed: the first calls in a process load kernels and
+    # grow the allocator (about 4% of a fused run when they were timed).
+    init_slots(adapter, args.context)
+    warm = (FusedAdmission if speculative else FullKVFusedAdmission)(
+        adapter, {stream[0]: prompts[stream[0]]}, chunk=args.chunk
+    )
+    warm_drafter = {"kind": "model", "gamma": 3 if speculative else 0}
+    run_stream(warm, stream[:1], capacity=args.batch, drafter=warm_drafter, max_new_tokens=8)
     init_slots(adapter, args.context)
     backend = backend_for(kind, speculative, adapter, prompts, args)
     bases = None
     if drafter["kind"] != "model":  # the prompt index is built before timing
-        bases = prompt_bases({name: prompts[name] for name in set(stream)})
+        bases = prompt_bases({document: prompts[document] for document in set(stream)})
     torch.cuda.synchronize()
     started = time.perf_counter()
     result = run_stream(
@@ -119,10 +127,6 @@ def run_arm(name, args, prompts, stream, limits, eos):
         ],
         "memory": cuda_memory(torch),
     }
-    del backend, adapter, engine
-    gc.collect()
-    torch.cuda.empty_cache()
-    torch.cuda.reset_peak_memory_stats()
     return record
 
 
@@ -156,7 +160,9 @@ def main():
     # Output lengths spread evenly over the range, in an order that mixes long and short.
     n, low, high = args.requests, args.min_new_tokens, args.max_new_tokens
     limits = [round(low + (high - low) * ((i * 7) % n) / max(n - 1, 1)) for i in range(n)]
-    records = [run_arm(name, args, prompts, stream, limits, args.eos) for name in args.arms]
+    records = [
+        in_own_process(run_arm, name, args, prompts, stream, limits, args.eos) for name in args.arms
+    ]
     reference = next((r for r in records if r["arm"] == "full_stalled"), None)
     for record in records:
         if reference is not None:

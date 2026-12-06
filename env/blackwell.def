@@ -21,20 +21,28 @@ export DEBIAN_FRONTEND=noninteractive
 apt-get update
 apt-get install -y --no-install-recommends gcc g++ build-essential git wget ca-certificates
 
-# The CUDA 12.8 compiler, to build FlashInfer for sm_120.
+# The CUDA 12.8 compiler and headers, to build FlashInfer for sm_120.
 wget -q -O /tmp/cuda-keyring.deb \
     https://developer.download.nvidia.com/compute/cuda/repos/debian12/x86_64/cuda-keyring_1.1-1_all.deb
+echo "e7f219eab6fe4819cdb5c15b98233dc3420302d9c00883219cd3d896857cf48d  /tmp/cuda-keyring.deb" \
+    | sha256sum -c -
 dpkg -i /tmp/cuda-keyring.deb && rm /tmp/cuda-keyring.deb
 apt-get update
-apt-get install -y --no-install-recommends cuda-nvcc-12-8 cuda-cudart-dev-12-8 \
-    cuda-driver-dev-12-8 cuda-crt-12-8 cuda-nvvm-12-8 libcublas-dev-12-8 libcusparse-dev-12-8 \
-    libcusolver-dev-12-8 libcurand-dev-12-8
+apt-get install -y --no-install-recommends \
+    cuda-nvcc-12-8=12.8.61-1 cuda-nvvm-12-8=12.8.61-1 cuda-crt-12-8=12.8.61-1 \
+    cuda-cudart-12-8=12.8.57-1 cuda-cudart-dev-12-8=12.8.57-1 cuda-driver-dev-12-8=12.8.57-1 \
+    cuda-toolkit-12-8-config-common=12.8.57-1 cuda-cccl-12-8=12.8.55-1 \
+    libcusparse-12-8=12.5.7.53-1 libcusparse-dev-12-8=12.5.7.53-1 \
+    libcublas-12-8=12.8.3.14-1 libcublas-dev-12-8=12.8.3.14-1 \
+    libcusolver-12-8=11.7.2.55-1 libcusolver-dev-12-8=11.7.2.55-1
 rm -rf /var/lib/apt/lists/*
+test -e /usr/local/cuda-12.8/include || ln -s targets/x86_64-linux/include /usr/local/cuda-12.8/include
+test -e /usr/local/cuda-12.8/lib64 || ln -s targets/x86_64-linux/lib /usr/local/cuda-12.8/lib64
 
 pip install --no-cache-dir torch==2.7.1 --index-url https://download.pytorch.org/whl/cu128
 pip install --no-cache-dir transformers==4.46.3 tokenizers==0.20.3 numpy==1.26.3 \
     datasets==2.16.1 huggingface_hub sentencepiece tiktoken protobuf einops safetensors \
-    pyyaml tqdm ninja packaging pyarrow
+    pyyaml tqdm ninja packaging pyarrow==25.0.1
 
 git clone https://github.com/flashinfer-ai/flashinfer /opt/flashinfer
 git -C /opt/flashinfer checkout --detach 9ee26e73921c664a38ccf81d824d266d6a8501a6  # v0.1.6
