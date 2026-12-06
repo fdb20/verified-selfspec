@@ -39,23 +39,25 @@ def draft_wrapper(engine, capacity):
 class PagedCache:
     """Page tables of one engine; installs itself as the engine's pre-call planner.
 
-    ``draft_allocation`` matters only for streamed prefill (``lckv.streamed_prefill``):
-    ``late`` regrows the draft cache after prefill, ``early`` allocates the regrown
-    storage before prefill, and ``direct`` has SnapKV write straight into it.
+    For an engine built for streamed prefill (``lckv.streamed_prefill``) its
+    ``draft_allocation`` applies: ``late`` regrows the draft cache after prefill,
+    ``early`` allocates the regrown storage before prefill, and ``direct`` has SnapKV
+    write straight into it.
     """
 
-    def __init__(self, engine, *, draft_allocation="late"):
+    def __init__(self, engine):
         import torch
 
         self.torch, self.engine = torch, engine
-        self.draft_allocation = draft_allocation
+        streamed = getattr(engine, "streamed_geometry", None)
+        self.draft_allocation = streamed.draft_allocation if streamed else "late"
         self.prefix = None
         self.draft_stride = None
         self._early_draft = []
         spec = engine.is_spec
         self.original_draft = (
             [layer.attention.kv_cache.draft_cache for layer in engine.model.layers]
-            if spec and draft_allocation != "direct"
+            if spec and self.draft_allocation != "direct"
             else []
         )
         self.original_wrapper = getattr(engine, "draft_wrapper", None)
@@ -231,8 +233,8 @@ class StableDraftPagedCache(PagedCache):
     This copies the regrown cache into the tensors kept from the first prefill instead.
     """
 
-    def __init__(self, engine, **options):
-        super().__init__(engine, **options)
+    def __init__(self, engine):
+        super().__init__(engine)
         self._kept_draft = None
         self._kept_wrappers = {}
 

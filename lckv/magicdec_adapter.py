@@ -19,14 +19,14 @@ class MagicDecAdapter:
     ``lckv.canonical_attention``).
     """
 
-    def __init__(self, engine, *, verifier="fast", draft_allocation="late", stable_draft=False):
+    def __init__(self, engine, *, verifier="fast", stable_draft=False):
         import torch
 
         if verifier not in VERIFIERS:
             raise ValueError(f"verifier must be one of {VERIFIERS}")
         self.torch, self.engine, self.verifier = torch, engine, verifier
         cache = StableDraftPagedCache if stable_draft else PagedCache
-        self.pages = cache(engine, draft_allocation=draft_allocation)
+        self.pages = cache(engine)
 
     def _ids(self, rows):
         return self.torch.tensor(rows, dtype=self.torch.long, device=self.engine.device)
