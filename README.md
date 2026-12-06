@@ -77,6 +77,14 @@ python scripts/decode_bench.py --checkpoint /ckpt/Qwen2.5-7B-Instruct-1M --conte
     --batch 4 --gamma 3 7 --budget 2049 --single-prefill --out h100-128k.json
 ```
 
+The same run on Modal (the checkpoint volume is mounted at `/ckpt`; the record is saved locally):
+
+```bash
+modal run env/modal_app.py --gpu H100 --script decode_bench.py --save h100-128k.json \
+    --args "--checkpoint /ckpt/Qwen2.5-7B-Instruct-1M --context 130848 --batch 4 \
+            --gamma 3 7 --budget 2049 --single-prefill --out /tmp/out.json"
+```
+
 Serving one request stream with each admission policy and drafter:
 
 ```bash
