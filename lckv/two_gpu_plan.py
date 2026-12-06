@@ -35,9 +35,13 @@ GB = 1e9
 # Device memory, memory bandwidth (GB/s, vendor figures) and host link (GB/s per GPU, achieved).
 GPUS = {
     "L40S": {"memory_gb": 48.0, "bandwidth": 864.0, "link": 24.0, "link_basis": "measured (Gen4)"},
-    "RTX PRO 6000": {"memory_gb": 96.0, "bandwidth": 1597.0, "link": 50.0,
-                     "link_basis": "assumed (Gen5, unmeasured)"},
-}  # fmt: skip
+    "RTX PRO 6000": {
+        "memory_gb": 96.0,
+        "bandwidth": 1597.0,
+        "link": 50.0,
+        "link_basis": "assumed (Gen5, unmeasured)",
+    },
+}
 # Instances: GPUs, host memory (GiB), vCPUs (aws ec2 describe-instance-types, December 2), and
 # on-demand $/h in us-east-1 (the project's configured figures for the 2xlarge sizes; third-party
 # listings for the others, to be confirmed on AWS's page). The account's on-demand G-family quota
@@ -172,8 +176,13 @@ def speed(config):
     }
     out["spec_over_full"] = out["spec_tps"] / out["full_kv_tps"]
     if config.offload:
-        reload = (config.batch * config.context * kv_bytes_per_token(config.model) / GB
-                  / (config.gpu["link"] * tp))  # fmt: skip
+        reload = (
+            config.batch
+            * config.context
+            * kv_bytes_per_token(config.model)
+            / GB
+            / (config.gpu["link"] * tp)
+        )
         drafting = config.gamma * draft
         # Offloaded full KV reloads for every token; offloaded speculation once per round, with
         # the reload overlapped with the round's draft calls (VeriCache's pipeline) or not.
@@ -184,29 +193,134 @@ def speed(config):
             offloaded_spec_tps=tokens / (max(reload, drafting) + verify),
             offloaded_spec_serial_tps=tokens / (reload + drafting + verify),
         )
-        out["offloaded_spec_over_offloaded_full"] = out["offloaded_spec_tps"] / out["offloaded_full_tps"]  # fmt: skip
+        out["offloaded_spec_over_offloaded_full"] = (
+            out["offloaded_spec_tps"] / out["offloaded_full_tps"]
+        )
         best = max_batch(config.instance, config.model, config.context, tp, spec=False)
         if best:
             onchip = speed(dataclasses.replace(config, batch=best, offload=False))["full_kv_tps"]
-            out.update(best_onchip_full_batch=best, best_onchip_full_tps=onchip,
-                       offloaded_spec_over_best_onchip_full=out["offloaded_spec_tps"] / onchip)  # fmt: skip
+            out.update(
+                best_onchip_full_batch=best,
+                best_onchip_full_tps=onchip,
+                offloaded_spec_over_best_onchip_full=out["offloaded_spec_tps"] / onchip,
+            )
     return {key: round(value, 3) for key, value in out.items()}
 
 
 SCENARIOS = (
     # (label, config): batch None = the largest that fits.
-    ("one RTX, 7B, 128K, batch 8", {"instance": "g7e.2xlarge", "model": "Qwen2.5-7B", "context": 130_848, "batch": 8}),
-    ("two RTX, same batch", {"instance": "g7e.12xlarge", "model": "Qwen2.5-7B", "context": 130_848, "batch": 8, "gpus_used": 2}),
-    ("two RTX, largest batch", {"instance": "g7e.12xlarge", "model": "Qwen2.5-7B", "context": 130_848, "batch": None, "gpus_used": 2}),
-    ("two L40S (of four), largest batch", {"instance": "g6e.12xlarge", "model": "Qwen2.5-7B", "context": 130_848, "batch": None, "gpus_used": 2}),
-    ("one RTX, 7B, KV offloaded (SnapKV drafting)", {"instance": "g7e.2xlarge", "model": "Qwen2.5-7B", "context": 130_848, "batch": 4, "offload": True}),
-    ("two RTX, 7B, KV offloaded, batch 32", {"instance": "g7e.12xlarge", "model": "Qwen2.5-7B", "context": 130_848, "batch": 32, "gpus_used": 2, "offload": True}),
-    ("two RTX, 70B, KV offloaded (SnapKV drafting)", {"instance": "g7e.12xlarge", "model": "Llama-3.1-70B", "context": 32_544, "batch": 8, "gpus_used": 2, "offload": True}),
-    ("one RTX, 32B, offloaded, VeriCache drafting, 64 GiB host", dict(instance="g7e.2xlarge", model="Qwen2.5-32B", context=32_544, batch=4, offload=True, **VERICACHE)),
-    ("one RTX, 32B, offloaded, VeriCache drafting, 128 GiB host", dict(instance="g7e.4xlarge", model="Qwen2.5-32B", context=32_544, batch=6, offload=True, **VERICACHE)),
-    ("two RTX, 70B, offloaded, VeriCache drafting", dict(instance="g7e.12xlarge", model="Llama-3.1-70B", context=32_544, batch=8, gpus_used=2, offload=True, **VERICACHE)),
-    ("one RTX, 7B, offloaded, VeriCache drafting", dict(instance="g7e.2xlarge", model="Qwen2.5-7B", context=130_848, batch=4, offload=True, **VERICACHE)),
-)  # fmt: skip
+    (
+        "one RTX, 7B, 128K, batch 8",
+        {"instance": "g7e.2xlarge", "model": "Qwen2.5-7B", "context": 130_848, "batch": 8},
+    ),
+    (
+        "two RTX, same batch",
+        {
+            "instance": "g7e.12xlarge",
+            "model": "Qwen2.5-7B",
+            "context": 130_848,
+            "batch": 8,
+            "gpus_used": 2,
+        },
+    ),
+    (
+        "two RTX, largest batch",
+        {
+            "instance": "g7e.12xlarge",
+            "model": "Qwen2.5-7B",
+            "context": 130_848,
+            "batch": None,
+            "gpus_used": 2,
+        },
+    ),
+    (
+        "two L40S (of four), largest batch",
+        {
+            "instance": "g6e.12xlarge",
+            "model": "Qwen2.5-7B",
+            "context": 130_848,
+            "batch": None,
+            "gpus_used": 2,
+        },
+    ),
+    (
+        "one RTX, 7B, KV offloaded (SnapKV drafting)",
+        {
+            "instance": "g7e.2xlarge",
+            "model": "Qwen2.5-7B",
+            "context": 130_848,
+            "batch": 4,
+            "offload": True,
+        },
+    ),
+    (
+        "two RTX, 7B, KV offloaded, batch 32",
+        {
+            "instance": "g7e.12xlarge",
+            "model": "Qwen2.5-7B",
+            "context": 130_848,
+            "batch": 32,
+            "gpus_used": 2,
+            "offload": True,
+        },
+    ),
+    (
+        "two RTX, 70B, KV offloaded (SnapKV drafting)",
+        {
+            "instance": "g7e.12xlarge",
+            "model": "Llama-3.1-70B",
+            "context": 32_544,
+            "batch": 8,
+            "gpus_used": 2,
+            "offload": True,
+        },
+    ),
+    (
+        "one RTX, 32B, offloaded, VeriCache drafting, 64 GiB host",
+        dict(
+            instance="g7e.2xlarge",
+            model="Qwen2.5-32B",
+            context=32_544,
+            batch=4,
+            offload=True,
+            **VERICACHE,
+        ),
+    ),
+    (
+        "one RTX, 32B, offloaded, VeriCache drafting, 128 GiB host",
+        dict(
+            instance="g7e.4xlarge",
+            model="Qwen2.5-32B",
+            context=32_544,
+            batch=6,
+            offload=True,
+            **VERICACHE,
+        ),
+    ),
+    (
+        "two RTX, 70B, offloaded, VeriCache drafting",
+        dict(
+            instance="g7e.12xlarge",
+            model="Llama-3.1-70B",
+            context=32_544,
+            batch=8,
+            gpus_used=2,
+            offload=True,
+            **VERICACHE,
+        ),
+    ),
+    (
+        "one RTX, 7B, offloaded, VeriCache drafting",
+        dict(
+            instance="g7e.2xlarge",
+            model="Qwen2.5-7B",
+            context=130_848,
+            batch=4,
+            offload=True,
+            **VERICACHE,
+        ),
+    ),
+)
 
 
 def table():
@@ -214,8 +328,13 @@ def table():
     for label, values in SCENARIOS:
         values = dict(values)
         if values["batch"] is None:
-            values["batch"] = max_batch(values["instance"], values["model"], values["context"],
-                                        values.get("gpus_used", 1), values.get("offload", False))  # fmt: skip
+            values["batch"] = max_batch(
+                values["instance"],
+                values["model"],
+                values["context"],
+                values.get("gpus_used", 1),
+                values.get("offload", False),
+            )
         config = Config(**values)
         rows.append(
             {"scenario": label, **dataclasses.asdict(config), **fit(config), **speed(config)}
@@ -225,8 +344,11 @@ def table():
 
 def main():
     print(json.dumps(table(), indent=1))
-    print(f"W={1e3 * W_RTX_7B:.2f} ms, K={1e3 * K_RTX_7B:.5f} ms per row per 1K tokens "
-          "(RTX, Qwen2.5-7B)", file=sys.stderr)  # fmt: skip
+    print(
+        f"W={1e3 * W_RTX_7B:.2f} ms, K={1e3 * K_RTX_7B:.5f} ms per row per 1K tokens "
+        "(RTX, Qwen2.5-7B)",
+        file=sys.stderr,
+    )
     return 0
 
 

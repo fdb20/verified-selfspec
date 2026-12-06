@@ -63,7 +63,10 @@ def _forward(engine, ids, draft_indptr, draft_pos, chunk_indptr, target_pos):
             engine.paged_kv_last_page_len,
         )
         y = torch.cat(
-            [attention.attn_draft(draft_q, draft_cache), attention.attn_decode(chunk_q, target_cache)]
+            [
+                attention.attn_draft(draft_q, draft_cache),
+                attention.attn_decode(chunk_q, target_cache),
+            ]
         )
         h = x + attention.wo(y.contiguous().view(1, total, attention.dim))
         x = h + layer.feed_forward(layer.ffn_norm(h))

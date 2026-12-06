@@ -7,7 +7,7 @@ rows only when there are 4 query heads per KV head. Qwen2.5-7B has 7.
 
 ``fix_snapkv_mask`` recompiles ``Attention.gen_draft_kv`` with the one masking statement
 replaced and binds it to every layer of an engine. All results in the report use
-MagicDec's original mask; the fix is compared against it in the compressor study.
+MagicDec's original mask.
 """
 
 import ast

@@ -47,8 +47,9 @@ def use_exact_model_names(module):
     module.ModelArgs.from_name = classmethod(from_name)
 
 
-def load_engine(checkpoint_dir, *, batch_size, max_length, draft_budget=None, seed=123,
-                device="cuda:0"):  # fmt: skip
+def load_engine(
+    checkpoint_dir, *, batch_size, max_length, draft_budget=None, seed=123, device="cuda:0"
+):
     """A MagicDec engine with caches for ``batch_size`` requests of ``max_length`` tokens.
 
     With ``draft_budget`` set, the engine is speculative: each request also gets a SnapKV

@@ -50,12 +50,17 @@ def decode_full(backend, prompts, *, max_new_tokens, eos_token_ids=(), on_finish
         backend.commit(before, [int(a) for a in active])
         batch.update(i for i, a in enumerate(active) if a)
         steps += 1
-    return {"mode": "full", "token_ids": batch.outputs, "termination": batch.reasons,
-            "steps": steps}  # fmt: skip
+    return {
+        "mode": "full",
+        "token_ids": batch.outputs,
+        "termination": batch.reasons,
+        "steps": steps,
+    }
 
 
-def decode_speculative(backend, prompts, *, gamma, max_new_tokens, eos_token_ids=(),
-                       on_finish=None):  # fmt: skip
+def decode_speculative(
+    backend, prompts, *, gamma, max_new_tokens, eos_token_ids=(), on_finish=None
+):
     """Draft ``gamma`` tokens from the compressed cache, verify them with the full cache.
 
     A round drafts ``min(gamma, largest remaining budget - 1)`` tokens for every request,

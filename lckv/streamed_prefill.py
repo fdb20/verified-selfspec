@@ -28,8 +28,16 @@ def _targetless_kv_cache(module, *, direct_draft):
     class TargetlessKVCache(native):
         """MagicDec's KVCache without the target allocation."""
 
-        def __init__(self, max_num_pages, page_size, n_heads, head_dim, dtype=torch.bfloat16,
-                     spec=False, draft_max_num_pages=0):  # fmt: skip
+        def __init__(
+            self,
+            max_num_pages,
+            page_size,
+            n_heads,
+            head_dim,
+            dtype=torch.bfloat16,
+            spec=False,
+            draft_max_num_pages=0,
+        ):
             torch.nn.Module.__init__(self)
             self.register_buffer("kv_cache", None)
             if spec:
@@ -96,21 +104,25 @@ def chunk_plan(engine, length, *, draft_stride=None):
         engine.num_pages_per_request += 1
         stride = engine.max_num_pages_per_request
         engine.paged_kv_indices = torch.cat(
-            [int32(torch.arange(r * stride, r * stride + int(n)))
-             for r, n in enumerate(engine.num_pages_per_request.tolist())]
-        )  # fmt: skip
+            [
+                int32(torch.arange(r * stride, r * stride + int(n)))
+                for r, n in enumerate(engine.num_pages_per_request.tolist())
+            ]
+        )
         engine.paged_kv_indptr[1:] = torch.cumsum(engine.num_pages_per_request, dim=0)
         engine.paged_kv_last_page_len = int32(torch.full((batch,), width))
-        chunks.append(SimpleNamespace(
-            start=start,
-            end=start + width,
-            is_last=width != CHUNK,  # as in encode: SnapKV runs in the short last chunk
-            input_pos=engine.cachelens.clone(),
-            qo_indptr=engine.qo_indptr * width,
-            paged_kv_indices=engine.paged_kv_indices,
-            paged_kv_indptr=engine.paged_kv_indptr.clone(),
-            paged_kv_last_page_len=engine.paged_kv_last_page_len,
-        ))  # fmt: skip
+        chunks.append(
+            SimpleNamespace(
+                start=start,
+                end=start + width,
+                is_last=width != CHUNK,  # as in encode: SnapKV runs in the short last chunk
+                input_pos=engine.cachelens.clone(),
+                qo_indptr=engine.qo_indptr * width,
+                paged_kv_indices=engine.paged_kv_indices,
+                paged_kv_indptr=engine.paged_kv_indptr.clone(),
+                paged_kv_last_page_len=engine.paged_kv_last_page_len,
+            )
+        )
         engine.cachelens += width
     engine.draft_cachelens.copy_(engine.cachelens)
     return chunks

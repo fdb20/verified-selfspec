@@ -39,8 +39,17 @@ def _round_kind(drafter, slots, live, matches):
     return "copy" if hits / len(watched) >= drafter["q"] else "model"
 
 
-def run_stream(backend, documents, *, capacity, drafter, max_new_tokens, eos_token_ids=(),
-               bases=None, static=False):  # fmt: skip
+def run_stream(
+    backend,
+    documents,
+    *,
+    capacity,
+    drafter,
+    max_new_tokens,
+    eos_token_ids=(),
+    bases=None,
+    static=False,
+):
     """Serve every request in ``documents`` (document names, in arrival order).
 
     ``max_new_tokens`` is one limit or one per request; a request's first token, from its
@@ -53,7 +62,9 @@ def run_stream(backend, documents, *, capacity, drafter, max_new_tokens, eos_tok
     kind = drafter["kind"]
     copying = kind in ("copy", "switch")
     threshold = drafter.get("n_min", drafter.get("k"))
-    limits = max_new_tokens if isinstance(max_new_tokens, list) else [max_new_tokens] * len(documents)
+    limits = (
+        max_new_tokens if isinstance(max_new_tokens, list) else [max_new_tokens] * len(documents)
+    )
     eos = set(eos_token_ids)
     queue = deque(enumerate(documents))
     slots = [None] * capacity
@@ -95,8 +106,15 @@ def run_stream(backend, documents, *, capacity, drafter, max_new_tokens, eos_tok
             for slot, first in sorted(backend.ready().items()):
                 state = slots[slot]
                 del state["cooking"]
-                state.update(token_ids=[first], live_round=len(rounds), rounds=0, accepted=0,
-                             proposed=0, copy_rounds=0, model_rounds=0)  # fmt: skip
+                state.update(
+                    token_ids=[first],
+                    live_round=len(rounds),
+                    rounds=0,
+                    accepted=0,
+                    proposed=0,
+                    copy_rounds=0,
+                    model_rounds=0,
+                )
                 if copying:
                     state["copy"] = FastCopyState(bases[state["document"]], first)
                 pending[slot] = first
@@ -152,13 +170,15 @@ def run_stream(backend, documents, *, capacity, drafter, max_new_tokens, eos_tok
             emitted_counts.append([slot, state["request"], len(emitted)])
             check_done(slot)
         backend.commit(before, counts)
-        rounds.append({
-            "steps": steps,
-            "emitted": emitted_counts,
-            "kind": round_kind,
-            "verify_tokens": sum(len(inputs[s]) for s in live),
-            "cooking": cooking,
-        })  # fmt: skip
+        rounds.append(
+            {
+                "steps": steps,
+                "emitted": emitted_counts,
+                "kind": round_kind,
+                "verify_tokens": sum(len(inputs[s]) for s in live),
+                "cooking": cooking,
+            }
+        )
         refill()
     return {"requests": requests, "rounds": rounds, "work": work(requests, rounds, capacity)}
 

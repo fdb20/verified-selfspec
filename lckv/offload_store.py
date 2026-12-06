@@ -16,8 +16,19 @@ import torch
 
 
 class HostKVStore:
-    def __init__(self, *, layers, batch, row_stride, kv_heads, head_dim, dtype=torch.bfloat16,
-                 page_size=128, max_width=16, pin_memory=True):  # fmt: skip
+    def __init__(
+        self,
+        *,
+        layers,
+        batch,
+        row_stride,
+        kv_heads,
+        head_dim,
+        dtype=torch.bfloat16,
+        page_size=128,
+        max_width=16,
+        pin_memory=True,
+    ):
         self.batch, self.row_stride, self.page_size = batch, row_stride, page_size
         self.shape = (batch * row_stride, 2, page_size, kv_heads, head_dim)
         self.dtype = dtype
@@ -59,7 +70,10 @@ class HostKVStore:
             last = (length + self.round_width - 1) // self.page_size
             start = row * self.journal_pages
             spans.append(
-                (row * self.row_stride + first, self.journal[layer][start : start + last - first + 1])
+                (
+                    row * self.row_stride + first,
+                    self.journal[layer][start : start + last - first + 1],
+                )
             )
         return spans
 

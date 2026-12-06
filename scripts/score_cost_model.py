@@ -18,8 +18,15 @@ from lckv.speedup_model import fit
 
 DATA = Path(__file__).resolve().parents[1] / "results/cost_model"
 INTS = {"context", "batch", "gamma", "budget", "rounds", "full_rounds", "calibration", "allocation"}
-FLOATS = {"full_ms", "full_host_ms", "draft_ms", "verify_ms", "host_ms", "measured_ratio",
-          "predicted_ratio_archive"}  # fmt: skip
+FLOATS = {
+    "full_ms",
+    "full_host_ms",
+    "draft_ms",
+    "verify_ms",
+    "host_ms",
+    "measured_ratio",
+    "predicted_ratio_archive",
+}
 STYLE = {
     "L4": ("square*", "217;154;0"),
     "L40S": ("*", "53;99;176"),
@@ -54,9 +61,11 @@ def figure(cells):
     for gpu, (mark, rgb) in STYLE.items():
         points = [c for c in held if c["gpu"] == gpu]
         coords = " ".join(f"({c['predicted']:.3f},{c['measured_ratio']:.3f})" for c in points)
-        lines.append(rf"\addplot[only marks, mark={mark}, mark size=1.6pt,"
-                     rf" color={{rgb,255:red,{rgb.split(';')[0]};green,{rgb.split(';')[1]};"
-                     rf"blue,{rgb.split(';')[2]}}}] coordinates {{{coords}}};")  # fmt: skip
+        lines.append(
+            rf"\addplot[only marks, mark={mark}, mark size=1.6pt,"
+            rf" color={{rgb,255:red,{rgb.split(';')[0]};green,{rgb.split(';')[1]};"
+            rf"blue,{rgb.split(';')[2]}}}] coordinates {{{coords}}};"
+        )
         lines.append(rf"\addlegendentry{{{gpu} ({len(points)})}}")
     coords = " ".join(
         f"({c['predicted']:.3f},{c['measured_ratio']:.3f})" for c in cells if c["calibration"]
@@ -77,8 +86,10 @@ def main():
     references, cells = load("references.csv"), load("cells.csv")
     models = fit(references, cells)
     for gpu, m in models.items():
-        print(f"{gpu:10s} a {m.a:6.2f} ms  s {m.s * 1e9:.3f} ms/GB  a_d {m.a_d:6.2f} ms"
-              f"  q {m.q:.4f}  host {m.h_round:.2f} ms/round")  # fmt: skip
+        print(
+            f"{gpu:10s} a {m.a:6.2f} ms  s {m.s * 1e9:.3f} ms/GB  a_d {m.a_d:6.2f} ms"
+            f"  q {m.q:.4f}  host {m.h_round:.2f} ms/round"
+        )
     for cell in cells:
         cell["predicted"] = models[cell["gpu"]].predicted_speedup(cell)
     held = [c for c in cells if not c["calibration"]]
@@ -86,9 +97,11 @@ def main():
     print(f"held out: {len(within)} of {len(held)} within 15% of the measured speedup")
     for c in held:
         if c not in within:
-            print(f"  miss: {c['gpu']} {c['label']} B{c['batch']} gamma {c['gamma']}"
-                  f" K {c['budget']}: predicted {c['predicted']:.3f}, measured"
-                  f" {c['measured_ratio']:.3f}, draft {c['draft_ms']:.1f} ms")  # fmt: skip
+            print(
+                f"  miss: {c['gpu']} {c['label']} B{c['batch']} gamma {c['gamma']}"
+                f" K {c['budget']}: predicted {c['predicted']:.3f}, measured"
+                f" {c['measured_ratio']:.3f}, draft {c['draft_ms']:.1f} ms"
+            )
     if args.figure:
         args.figure.write_text(figure(cells))
 

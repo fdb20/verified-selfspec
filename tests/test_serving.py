@@ -1,0 +1,107 @@
+"""Every admission policy and drafter serves the full-KV tokens (MagicDec on CPU)."""
+
+import magicdec_cpu
+import pytest
+
+from lckv import lm_head_rows
+from lckv.draft_cooking import DraftCookingAdmission
+from lckv.full_kv_fused import FullKVFusedAdmission, FullKVStalling
+from lckv.fused_stream import FusedAdmission, StallingAdmission, init_slots
+from lckv.hybrid_fused import DRAFTERS, CopyFusedAdmission, FastCopyState, PromptBase, prompt_bases
+from lckv.magicdec_adapter import MagicDecAdapter
+from lckv.stage3_stream import run_stream
+
+BATCH = 3
+STREAM = ["a", "b", "c", "d", "e", "a", "c", "b", "d"]
+LIMITS = [5, 17, 40, 1, 23, 9, 31, 12, 7]
+DRAFTERS = {**DRAFTERS, "model_g0": {"kind": "model", "gamma": 0}}
+
+
+def prompts(prefix):
+    """Prompts that repeat a short block, so that copy lookups find matches."""
+    result = {}
+    for index, name in enumerate("abcde"):
+        row = magicdec_cpu.prompts(batch=1, length=prefix, seed=31 + index)[0]
+        block = row[: 40 + 7 * index]
+        result[name] = (block * (prefix // len(block) + 1))[: prefix - 64] + row[-64:]
+    return result
+
+
+def serve(prefix, backend_type, drafter, *, lm_head=False, static=False, **options):
+    speculative = backend_type not in (FullKVStalling, FullKVFusedAdmission)
+    engine = magicdec_cpu.make_engine(spec=speculative, batch=BATCH, capacity=prefix + 480)
+    if lm_head:
+        lm_head_rows.install(engine)
+    adapter = MagicDecAdapter(engine)
+    init_slots(adapter, prefix)
+    backend = backend_type(adapter, prompts(prefix), **options)
+    return run_stream(
+        backend,
+        STREAM,
+        capacity=BATCH,
+        drafter=DRAFTERS[drafter],
+        max_new_tokens=LIMITS,
+        bases=prompt_bases(prompts(prefix)),
+        static=static,
+    )
+
+
+def outputs(result):
+    return [request["token_ids"] for request in result["requests"]]
+
+
+@pytest.mark.parametrize("prefix", [544, 1568])  # the prompt body ends in one round, or several
+def test_every_arm_serves_the_full_kv_tokens(prefix):
+    expected = outputs(serve(prefix, FullKVStalling, "model_g0"))
+    assert [len(tokens) for tokens in expected] == LIMITS
+    arms = [
+        (FullKVFusedAdmission, "model_g0", {"chunk": 128}),
+        (StallingAdmission, "model_g3", {}),
+        (FusedAdmission, "model_g1", {"chunk": 128}),
+        (FusedAdmission, "model_g3", {"chunk": 256}),
+        (CopyFusedAdmission, "copy_w15", {"chunk": 128}),
+        (CopyFusedAdmission, "hybrid_switch", {"chunk": 128}),
+        (DraftCookingAdmission, "model_g3", {"chunk": 128, "draft_chunk": 128}),
+        (DraftCookingAdmission, "hybrid_switch", {"chunk": 256, "draft_chunk": 128}),
+    ]
+    for backend_type, drafter, options in arms:
+        for lm_head in (False, True):
+            result = serve(prefix, backend_type, drafter, lm_head=lm_head, **options)
+            assert outputs(result) == expected, (backend_type.__name__, drafter, lm_head)
+
+
+def test_static_batching_serves_the_same_tokens_in_more_rounds():
+    continuous = serve(544, StallingAdmission, "model_g3")
+    static = serve(544, StallingAdmission, "model_g3", static=True)
+    assert outputs(static) == outputs(continuous)
+    assert static["work"]["rounds"] > continuous["work"]["rounds"]
+
+
+def test_draft_call_cooking_admits_requests_in_fewer_rounds():
+    def waiting(result):
+        return sum(r["live_round"] - r["admitted_round"] for r in result["requests"])
+
+    fused = serve(1568, FusedAdmission, "model_g3", chunk=128)
+    cooked = serve(1568, DraftCookingAdmission, "model_g3", chunk=128)
+    assert waiting(cooked) < waiting(fused)
+
+
+def lookup_reference(seq, n_min, n_max=8, cap=16):
+    """The copy lookup by direct search: the index must give the same answers."""
+    end = len(seq)
+    for n in range(min(n_max, end - 1), n_min - 1, -1):
+        key = seq[end - n :]
+        for start in range(end - n - 1, -1, -1):
+            if seq[start : start + n] == key:
+                return n, list(seq[start + n : min(end, start + n + cap)])
+    return 0, []
+
+
+def test_copy_index_matches_direct_search():
+    prompt = prompts(544)["c"]
+    state = FastCopyState(PromptBase(prompt), prompt[100])
+    sequence = list(prompt) + [prompt[100]]
+    for token in prompt[101:160] + [1, 2, 3, 1, 2]:
+        assert state.lookup(2) == lookup_reference(sequence, 2)
+        state.extend([token])
+        sequence.append(token)

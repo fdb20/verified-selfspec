@@ -1,0 +1,71 @@
+# Apptainer image for the RTX PRO 6000 (Blackwell, compute capability 12.0).
+#
+# FlashInfer 0.1.6 has no wheel for sm_120 or CUDA 12.8, so it is built from the release's
+# source with two edits to its setup.py: parse "compute_120" (three digits) and compile for
+# sm_120 only. PyTorch is 2.7.1 with CUDA 12.8; MagicDec is at its pinned commit.
+#
+#   apptainer build lckv-blackwell.sif env/blackwell.def
+#   apptainer exec --nv --bind /path/to/ckpt:/ckpt --bind $PWD:/root/project \
+#       lckv-blackwell.sif python /root/project/scripts/decode_bench.py ...
+
+Bootstrap: docker
+From: python:3.11.12-slim-bookworm
+
+%environment
+    export PYTHONPATH=/root:/root/project
+    export CUDA_HOME=/usr/local/cuda-12.8
+
+%post
+set -eu
+export DEBIAN_FRONTEND=noninteractive
+apt-get update
+apt-get install -y --no-install-recommends gcc g++ build-essential git wget ca-certificates
+
+# The CUDA 12.8 compiler, to build FlashInfer for sm_120.
+wget -q -O /tmp/cuda-keyring.deb \
+    https://developer.download.nvidia.com/compute/cuda/repos/debian12/x86_64/cuda-keyring_1.1-1_all.deb
+dpkg -i /tmp/cuda-keyring.deb && rm /tmp/cuda-keyring.deb
+apt-get update
+apt-get install -y --no-install-recommends cuda-nvcc-12-8 cuda-cudart-dev-12-8 \
+    cuda-driver-dev-12-8 cuda-crt-12-8 cuda-nvvm-12-8 libcublas-dev-12-8 libcusparse-dev-12-8 \
+    libcusolver-dev-12-8 libcurand-dev-12-8
+rm -rf /var/lib/apt/lists/*
+
+pip install --no-cache-dir torch==2.7.1 --index-url https://download.pytorch.org/whl/cu128
+pip install --no-cache-dir transformers==4.46.3 tokenizers==0.20.3 numpy==1.26.3 \
+    datasets==2.16.1 huggingface_hub sentencepiece tiktoken protobuf einops safetensors \
+    pyyaml tqdm ninja packaging pyarrow
+
+git clone https://github.com/flashinfer-ai/flashinfer /opt/flashinfer
+git -C /opt/flashinfer checkout --detach 9ee26e73921c664a38ccf81d824d266d6a8501a6  # v0.1.6
+git -C /opt/flashinfer submodule update --init --depth 1 3rdparty/cutlass
+python - <<'EOF'
+from pathlib import Path
+path = Path("/opt/flashinfer/python/setup.py")
+text = path.read_text()
+edits = [
+    ('arch = int(re.search("compute_\\d+", cuda_arch_flags).group()[-2:])',
+     'arch = int(re.search("compute_\\d+", cuda_arch_flags).group().split("_")[1])'),
+    ("import torch.utils.cpp_extension as torch_cpp_ext\n",
+     "import torch.utils.cpp_extension as torch_cpp_ext\n"
+     'torch_cpp_ext._get_cuda_arch_flags = lambda cflags=None: ["-gencode=arch=compute_120,code=sm_120"]\n'),
+]
+for old, new in edits:
+    assert text.count(old) == 1, old
+    text = text.replace(old, new)
+path.write_text(text)
+EOF
+cd /opt/flashinfer/python
+FLASHINFER_HEAD_DIMS=128 CUDA_HOME=/usr/local/cuda-12.8 MAX_JOBS="$(nproc)" \
+    pip install --no-cache-dir --no-deps --no-build-isolation .
+cd /
+rm -rf /opt/flashinfer/python/build
+
+git clone https://github.com/Infini-AI-Lab/MagicDec /root/MagicDec
+git -C /root/MagicDec checkout --detach 09cd671c01bc87f7570d3243c46200a96f0fc0b4
+chmod 755 /root
+chmod -R a+rX /root/MagicDec
+mkdir -p /root/project /ckpt
+
+%test
+python -c "import torch, flashinfer; print(torch.__version__, flashinfer.__version__)"
