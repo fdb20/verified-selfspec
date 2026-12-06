@@ -110,5 +110,6 @@ branches of this repository:
 This version is a rewrite of that code for reading: the same algorithms, without the
 study harnesses, run-time hash checks and per-call validation. On CPU it gives the
 development version's outputs exactly: the same tokens, the same per-round draft and
-acceptance counts and the same host cache bytes in all 91 cases we compared (28 static
-decoding, 40 serving and 23 offload cases).
+acceptance counts and the same host cache bytes in all 132 cases we compared (static
+decoding, serving with every admission policy and drafter, offload, and repeated prefills
+on one engine).
