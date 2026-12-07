@@ -105,15 +105,8 @@ python -m lckv.two_gpu_plan
 ## Results and history
 
 The report's measurements were taken with the development version of this code, which also
-holds every study's plans, workers, checks and raw result bundles. It is kept on the
-branches of this repository:
-
-| Branch | Commit | Contents |
-| --- | --- | --- |
-| `two-gpu-offload` | `f6b7de5` | Engine, serving, offload, 256K and planning-model code |
-| `rtx-pro-6000-h100-cells` | `4261677` | RTX PRO 6000 and H100 long-context runs |
-| `rtx-128k-throughput` | `70dc8d6` | RTX PRO 6000 serving runs at 128K |
-| `report-evidence-2026-11-29` | `f789868` | Result bundles behind the cost model and the results report |
+holds every study's plans, workers, checks and raw result bundles. It is kept in a separate
+repository.
 
 This version is a rewrite of that code for reading: the same algorithms, without the
 study harnesses, run-time hash checks and per-call validation. On CPU it gives the
